@@ -22,7 +22,7 @@ Die gesamte Fachlogik ist ein **1:1-Port des `core-domain`-Moduls** des Original
 - **Prognose** in zwei Ebenen, beide als Schätzung gekennzeichnet: Plan (aus Ziel-Defizit) und Ist (aus ⌀ Bilanz der abgeschlossenen Tage der letzten 28 Tage, mit Bandbreite über den Standardfehler).
 - **Woche & Kumuliert**: ISO-Wochen mit Teilwoche ab Start, Auswertung ab 3 abgeschlossenen Tagen (⌀, Summe, „x von n“), kumulierte Bilanz seit Start (Soll/Ist/Differenz), Tageskategorien und Wochenplaketten (Serie mit Marken 3/7/14/30/50/100, „Woche gepflegt“, „Leicht im Minus“, Ziel-Tage) – keine Belohnung für extreme Defizite.
 - **Zielmarke**: Defizit-Slider 100–500 kcal in 25er-Schritten mit dynamischem Maximum (⌀-TDEE der letzten 14 Tage − Mindestzufuhr), 6-Monats-Schätzung, Zielgewicht ab BMI 18,5. Änderungen laufen über **Einstellungsperioden** (vergangene Tage bleiben stabil, D-8/D-69).
-- **Daten**: alles lokal im Browser (localStorage). JSON-Backup mit Schema-Version (ohne API-Key), CSV-Export als ZIP (tage/mahlzeiten/aktivitaeten/gewichte, deutsches Format: `;`, CRLF, BOM, Dezimalkomma), JSON-Import mit Validierung, Vorschau, Modus „Ersetzen“/„Zusammenführen“ (Konfliktregel D-11) und automatischem Sicherheits-Backup (letzte 5).
+- **Daten**: alles lokal im Browser (localStorage). JSON-Backup mit Schema-Version (ohne API-Key), CSV-Export als ZIP (tage/mahlzeiten/aktivitaeten/gewichte, deutsches Format: `;`, CRLF, BOM, Dezimalkomma), JSON-Import mit Validierung, Vorschau, Modus „Ersetzen“/„Zusammenführen“ (Konfliktregel D-11) und automatischem Sicherheits-Backup (letzte 5). **Export-Erinnerung**: Erscheint dezent im Dashboard, wenn seit 30 Tagen kein Backup heruntergeladen wurde (oder noch nie eins); der Daten-Abschnitt zeigt den Status des letzten Backups.
 - **Abend-Erinnerung** zur eingestellten Zeit (Standard 22:00) als Browser-Benachrichtigung.
 
 ## Foto-KI: Anbieter und kostenlose Kontingente
@@ -53,7 +53,7 @@ Auf GitHub Pages läuft sie direkt aus dem Repo-Root (siehe *Deployment*).
 ## Tests
 
 ```bash
-node --test tests/          # 69 Unit-Tests (Domain-Kern, Datenebene, Scanner, KI-Provider)
+node --test tests/          # 72 Unit-Tests (Domain-Kern, Datenebene, Scanner, KI-Provider)
 ```
 
 Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur sowie die EAN-13-Dekodierung der Scanner-Bibliothek (programmatisch erzeugte Barcodes) und die KI-Provider (Anfrageformate, Auth-Header, Fehler-Mapping, Parser-Grenzen – mit gemocktem fetch, ohne echte Netzwerkaufrufe).

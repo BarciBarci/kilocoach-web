@@ -425,6 +425,12 @@ function dataSection(s, today) {
   const importPreview = h('div', {});
   let pendingImport = null;
 
+  // Status des letzten Backups für die Anzeige
+  const lastExport = store.lastExportAt();
+  const lastExportText = lastExport == null
+    ? 'Noch kein Backup heruntergeladen.'
+    : `Letztes Backup: ${backupAgeText(lastExport)}.`;
+
   importFile.addEventListener('change', async () => {
     const file = importFile.files?.[0];
     if (!file) return;
@@ -453,12 +459,15 @@ function dataSection(s, today) {
   return h('div', { class: 'card' },
     h('h2', {}, 'Daten'),
     h('h3', {}, 'Export'),
+    h('p', { class: 'muted small' }, lastExportText),
     h('div', { class: 'btn-row' },
       h('button', { onclick: () => {
+        store.markExportDone();
         download(`kilocoach-backup-${today}.json`, store.exportJson(), 'application/json');
-        toast('JSON-Backup heruntergeladen (ohne API-Key).');
+        toast('JSON-Backup heruntergeladen (ohne API-Keys).');
       } }, 'JSON-Backup'),
       h('button', { onclick: () => {
+        store.markExportDone();
         const files = store.exportCsvFiles(today);
         download(`kilocoach-csv-${today}.zip`, store.buildZip(files), 'application/zip');
         toast('CSV-Export (ZIP) heruntergeladen.');
@@ -476,6 +485,7 @@ function dataSection(s, today) {
           h('ul', { class: 'list' }, backups.map((b, i) => h('li', {},
             h('span', { class: 'item-main' }, new Date(b.at).toLocaleString('de-DE')),
             h('button', { class: 'small-btn', onclick: () => {
+              store.markExportDone();
               download(`kilocoach-safety-${b.at.slice(0, 10)}.json`, JSON.stringify(b.data, null, 2), 'application/json');
             } }, 'Download'),
           ))),
@@ -495,6 +505,14 @@ function dataSection(s, today) {
       ) }, 'Alle Daten löschen'),
     ),
   );
+}
+
+/** Altersangabe für ein Backup: „heute“, „gestern“, „vor X Tagen“. */
+function backupAgeText(timestampMs, now = Date.now()) {
+  const days = Math.max(0, Math.floor((now - timestampMs) / 86400000));
+  if (days === 0) return 'heute';
+  if (days === 1) return 'gestern';
+  return `vor ${days} Tagen`;
 }
 
 function renderImportPreview(container, preview, onApply) {

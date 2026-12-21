@@ -128,6 +128,17 @@ statt des Abschluss-Knopfes (D-81). Das Dashboard bündelt die Karten des Origin
 Heute, Gewicht (mit Erinnerungs-Hinweis [G1]), Serie, „Diese Woche“ (D-83),
 kumulierte Bilanz [T8] und offene Vortage [N4].
 
+## W-9 Export-Erinnerung (nachgerüstet)
+
+Da alle Daten nur im localStorage des jeweiligen Browsers liegen (W-2), erinnert die App
+dezent an Backups: Ein Dashboard-Hinweis „Daten sichern“ erscheint, sobald seit
+`EXPORT_REMINDER_DAYS = 30` Tagen kein Backup heruntergeladen wurde – oder noch nie eins
+(Referenz dann: Anlagedatum des Profils). Der Zeitpunkt des letzten Exports liegt als
+Metadatum unter `kilocoach-web-last-export` (bewusst nicht Teil des State/Exports) und wird
+bei JSON-Export, CSV-Export und dem Download eines Sicherheits-Backups gesetzt. Der
+Daten-Abschnitt in den Einstellungen zeigt den Status („Letztes Backup: vor X Tagen“).
+Bewusst dezent und ohne Push – passend zu [U5] („dezent, ohne Druck“).
+
 ## W-8 Tests
 
 `node --test tests/`: 50 Unit-Tests. Domain-Tests portieren die Pflichtfälle des

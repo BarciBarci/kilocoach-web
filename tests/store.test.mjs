@@ -234,3 +234,39 @@ test('Import übernimmt keine API-Keys aus der Datei (D-1)', () => {
   assert.equal(store.getState().settings.geminiKey, 'lokaler-key');
   assert.equal(store.getState().settings.mistralKey, '');
 });
+
+// ---------- Export-Erinnerung ----------
+
+test('Export-Erinnerung: Schwelle 30 Tage, Referenz ohne bisherigen Export', () => {
+  freshStorage();
+  const now = Date.parse('2026-07-01T12:00:00');
+  const ref = Date.parse('2026-06-01T12:00:00'); // Profil vor 30 Tagen angelegt
+  // Noch nie exportiert → Referenz (Profil-Anlage) zählt
+  assert.equal(store.lastExportAt(), null);
+  assert.equal(store.daysSinceLastExport(ref, now), 30);
+  assert.equal(store.exportReminderDue(ref, now), 30); // genau an der Schwelle fällig
+  // 29 Tage → nicht fällig
+  const now29 = Date.parse('2026-06-30T12:00:00');
+  assert.equal(store.exportReminderDue(ref, now29), null);
+});
+
+test('Export-Erinnerung: markExportDone setzt den Zeitpunkt zurück', () => {
+  freshStorage();
+  const ref = Date.parse('2026-06-01T12:00:00');
+  const now = Date.parse('2026-07-15T12:00:00');
+  assert.equal(store.exportReminderDue(ref, now), 44); // fällig
+  store.markExportDone(now);
+  assert.equal(store.lastExportAt(), now);
+  assert.equal(store.daysSinceLastExport(ref, now), 0);
+  assert.equal(store.exportReminderDue(ref, now), null); // nicht mehr fällig
+  // Nach weiteren 30 Tagen wieder fällig
+  const later = now + 30 * 86400000;
+  assert.equal(store.exportReminderDue(ref, later), 30);
+});
+
+test('Export-Erinnerung: Tage werden nie negativ', () => {
+  freshStorage();
+  const future = Date.parse('2027-01-01T12:00:00');
+  store.markExportDone(future);
+  assert.equal(store.daysSinceLastExport(null, Date.parse('2026-06-01T12:00:00')), 0);
+});

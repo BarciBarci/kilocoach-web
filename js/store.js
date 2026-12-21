@@ -432,6 +432,50 @@ export function listSafetyBackups() {
   }
 }
 
+// ---------- Export-Erinnerung ----------
+// Eigener localStorage-Schlüssel (Metadatum, kein Teil des Exports).
+
+const LAST_EXPORT_KEY = 'kilocoach-web-last-export';
+
+/** Nach so vielen Tagen ohne heruntergeladenes Backup erscheint der Dashboard-Hinweis. */
+export const EXPORT_REMINDER_DAYS = 30;
+
+/** Markiert einen explizit heruntergeladenen Export (JSON, CSV oder Sicherheits-Backup). */
+export function markExportDone(at = Date.now()) {
+  try {
+    localStorage.setItem(LAST_EXPORT_KEY, String(at));
+  } catch {
+    // Speicher nicht verfügbar – Erinnerung einfach nicht aktuell halten
+  }
+}
+
+/** Zeitstempel des letzten Exports oder null, wenn noch keiner heruntergeladen wurde. */
+export function lastExportAt() {
+  try {
+    const raw = localStorage.getItem(LAST_EXPORT_KEY);
+    const t = raw ? Number(raw) : NaN;
+    return Number.isFinite(t) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Tage seit dem letzten Export; ohne vorherigen Export seit referenceMs (z. B. Profil-Anlage). */
+export function daysSinceLastExport(referenceMs, now = Date.now()) {
+  const last = lastExportAt() ?? referenceMs;
+  if (last == null || !Number.isFinite(last)) return null;
+  return Math.max(0, Math.floor((now - last) / 86400000));
+}
+
+/**
+ * Fällige Tage für den Export-Hinweis oder null, wenn nicht fällig.
+ * referenceMs: Anlagezeitpunkt des Profils (gilt als Start, wenn noch nie exportiert wurde).
+ */
+export function exportReminderDue(referenceMs, now = Date.now()) {
+  const days = daysSinceLastExport(referenceMs, now);
+  return days != null && days >= EXPORT_REMINDER_DAYS ? days : null;
+}
+
 // ---------- Fachliche Mutationen (Regeln aus dem Original) ----------
 
 /** Onboarding abschließen: Profil + erste Gewichtsmessung = Startgewicht (D-65) + erste Periode (D-72). */

@@ -204,13 +204,24 @@ function renderDashboard(screen) {
     ),
   ) : null;
 
+  // Export-Erinnerung: seit 30 Tagen kein Backup heruntergeladen (oder noch nie eins)
+  const exportRef = s.profile ? Date.parse(`${s.profile.createdDate}T12:00:00`) : null;
+  const exportDueDays = exportRef != null && Number.isFinite(exportRef) ? store.exportReminderDue(exportRef) : null;
+  const neverExported = exportDueDays != null && store.lastExportAt() == null;
+  const exportCard = exportDueDays != null ? h('div', { class: 'card' },
+    h('h2', {}, 'Daten sichern'),
+    h('p', { class: 'muted' },
+      neverExported
+        ? 'Noch kein Backup heruntergeladen. Deine Daten liegen nur in diesem Browser – sichere sie regelmäßig über Einstellungen → Daten.'
+        : `Seit ${exportDueDays} Tagen kein Backup heruntergeladen. Deine Daten liegen nur in diesem Browser – sichere sie über Einstellungen → Daten.`,
+    ),
+    h('div', { class: 'btn-row' },
+      h('button', { onclick: () => navigate('#/settings') }, 'Zu Export & Import'),
+    ),
+  ) : null;
+
   screen.append(
-    todayCard,
-    weightCard,
-    streakCard,
-    weekCard,
-    cumulativeCard,
-    openDaysCard,
+    ...[todayCard, weightCard, streakCard, weekCard, cumulativeCard, openDaysCard, exportCard].filter(Boolean),
   );
 }
 
