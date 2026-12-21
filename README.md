@@ -53,7 +53,7 @@ Auf GitHub Pages läuft sie direkt aus dem Repo-Root (siehe *Deployment*).
 ## Tests
 
 ```bash
-node --test tests/          # 72 Unit-Tests (Domain-Kern, Datenebene, Scanner, KI-Provider)
+node --test tests/          # 76 Unit-Tests (Domain-Kern, Datenebene, Scanner, KI-Provider)
 ```
 
 Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur sowie die EAN-13-Dekodierung der Scanner-Bibliothek (programmatisch erzeugte Barcodes) und die KI-Provider (Anfrageformate, Auth-Header, Fehler-Mapping, Parser-Grenzen – mit gemocktem fetch, ohne echte Netzwerkaufrufe).

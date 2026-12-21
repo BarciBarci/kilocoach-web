@@ -114,7 +114,8 @@ function renderPhotoTab(container, day) {
         });
         renderEstimateSuggestion(resultBox, day, currentEstimate, currentDataUrl);
       } catch (err) {
-        toast(errorText(err), { error: true });
+        // Bei Diagnose-Details länger anzeigen, damit man sie ablesen kann
+        toast(errorText(err), { error: true, duration: err?.detail ? 12000 : 3500 });
       } finally {
         estimateButton.disabled = false;
         estimateButton.textContent = 'Kalorien schätzen';

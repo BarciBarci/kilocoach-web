@@ -104,6 +104,12 @@ Provider werden direkt aus dem Browser aufgerufen; ein CORS-Block zeigt sich als
 Netzwerkfehler mit verständlichem Hinweis. Gemini Nano (on-device, D-94) bleibt
 plattformbedingt außen vor – die Gemini-**API** deckt den Anwendungsfall aber ab.
 
+**Fehler-Diagnose (W-4b):** Fehler der KI-Schätzung tragen ein `detail`-Feld mit
+HTTP-Status und einem Auszug der Dienst-Antwort bzw. Modell-Antwort (max. 400 Zeichen);
+die UI hängt ihn an den deutschen Fehlertext an und zeigt ihn länger an (12 s).
+Damit lassen sich Probleme (ungültiger Key, Rate-Limit, falsche Modell-ID,
+nicht auswertbares Antwortformat) ohne Zugriff auf den Key eingrenzen.
+
 ## W-5 CSV-Export als ZIP ohne Bibliothek
 
 Das Original schreibt ein ZIP mit `tage.csv`, `mahlzeiten.csv`, `aktivitaeten.csv`,

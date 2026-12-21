@@ -156,18 +156,26 @@ export function prepareImage(file) {
 
 // ---------- Schätzung ----------
 
+/** Erzeugt einen Fehler mit Code und optionalem Detail (HTTP-Status, Antwort-Auszug) für die Diagnose. */
+function fail(code, detail) {
+  const err = new Error(code);
+  if (detail) err.detail = String(detail).slice(0, 400);
+  return err;
+}
+
 /**
  * Sendet Foto + Prompt an den gewählten Provider und wertet die Antwort aus.
  * @param {string} dataUrl JPEG-data-URL
  * @param {{provider: string, apiKey: string, model: string}} config
  * @returns {Promise<{name: string, components: Array, totalKcal: number}>}
- * @throws Error mit Code: NO_KEY, RATE_LIMITED, NETWORK, INVALID_RESPONSE, UNAVAILABLE, UNKNOWN_PROVIDER
+ * @throws Error mit Code (NO_KEY, RATE_LIMITED, NETWORK, INVALID_RESPONSE, UNAVAILABLE,
+ *   UNKNOWN_PROVIDER) und optionalem err.detail mit Diagnose-Informationen
  */
 export async function estimateMeal(dataUrl, { provider, apiKey, model }) {
   const prov = AI_PROVIDERS[provider];
-  if (!prov) throw new Error('UNKNOWN_PROVIDER');
+  if (!prov) throw fail('UNKNOWN_PROVIDER', `Anbieter: ${provider}`);
   const key = (apiKey ?? '').trim();
-  if (!key) throw new Error('NO_KEY');
+  if (!key) throw fail('NO_KEY');
   const modelId = (model ?? '').trim() || prov.defaultModel;
 
   const req = prov.buildRequest(dataUrl, modelId);
@@ -180,25 +188,33 @@ export async function estimateMeal(dataUrl, { provider, apiKey, model }) {
       body: JSON.stringify(req.body),
     });
     bodyText = await response.text();
-  } catch {
-    throw new Error('NETWORK');
+  } catch (err) {
+    throw fail('NETWORK', err?.message ?? 'Fetch fehlgeschlagen');
   }
 
-  if (response.status === 401 || response.status === 403) throw new Error('NO_KEY');
-  if (response.status === 429) throw new Error('RATE_LIMITED');
+  if (response.status === 401 || response.status === 403) {
+    throw fail('NO_KEY', `HTTP ${response.status} – Key ungültig oder fehlt`);
+  }
+  if (response.status === 429) {
+    throw fail('RATE_LIMITED', `HTTP 429 – Kontingent oder Ratenlimit erreicht${prov.freeHint ? ` (${prov.freeHint})` : ''}`);
+  }
   const mapped = prov.mapStatus?.(response.status, bodyText);
-  if (mapped) throw new Error(mapped);
-  if (response.status !== 200) throw new Error('UNAVAILABLE');
+  if (mapped) throw fail(mapped, `HTTP ${response.status}: ${bodyText.slice(0, 200)}`);
+  if (response.status !== 200) {
+    throw fail('UNAVAILABLE', `HTTP ${response.status} – Modell-ID prüfen: ${bodyText.slice(0, 200)}`);
+  }
 
   let body;
   try {
     body = JSON.parse(bodyText);
   } catch {
-    throw new Error('INVALID_RESPONSE');
+    throw fail('INVALID_RESPONSE', `Antwort war kein JSON: ${bodyText.slice(0, 200)}`);
   }
   const content = prov.extractText(body);
   const estimate = typeof content === 'string' ? parseEstimate(content) : null;
-  if (!estimate) throw new Error('INVALID_RESPONSE');
+  if (!estimate) {
+    throw fail('INVALID_RESPONSE', `Modell-Antwort nicht auswertbar: ${String(content ?? '(leer)').slice(0, 300)}`);
+  }
   return estimate;
 }
 

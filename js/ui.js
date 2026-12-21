@@ -126,7 +126,7 @@ export function toast(message, { error = false, duration = 3500 } = {}) {
   setTimeout(() => el.remove(), duration);
 }
 
-/** Übersetzt Fehler-Codes der Domain-/Store-Schicht in deutsche Texte. */
+/** Übersetzt Fehler-Codes der Domain-/Store-Schicht in deutsche Texte; hängt err.detail als Diagnose an. */
 export function errorText(err) {
   const code = err?.message ?? String(err);
   const texts = {
@@ -164,7 +164,7 @@ export function errorText(err) {
     SCANNER_UNAVAILABLE: 'Die Scanner-Bibliothek konnte nicht geladen werden. Bitte die EAN manuell eingeben.',
     UNKNOWN_PROVIDER: 'Unbekannter KI-Anbieter.',
   };
-  return texts[code] ?? `Fehler: ${code}`;
+  return (texts[code] ?? `Fehler: ${code}`) + (err?.detail ? ` Details: ${err.detail}` : '');
 }
 
 /** Löst einen Datei-Download aus. */

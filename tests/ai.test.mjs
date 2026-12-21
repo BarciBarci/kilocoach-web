@@ -169,3 +169,52 @@ test('Parser: Grenzen aus MealLimits/EstimateJsonParser', () => {
 test('componentsTotalKcal rundet die Summe', () => {
   assert.equal(componentsTotalKcal([{ grams: 250, kcalPer100g: 150 }, { grams: 100, kcalPer100g: 200 }]), 575);
 });
+
+// ---------- Diagnose-Details (err.detail) ----------
+
+test('Fehler tragen Diagnose-Details (HTTP-Status, Antwort-Auszug)', async () => {
+  mockFetch(() => jsonResponse(401, '{"error":"unauthorized"}'));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'openrouter', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'NO_KEY' && err.detail.includes('HTTP 401'),
+  );
+  mockFetch(() => jsonResponse(429, '{}'));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'gemini', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'RATE_LIMITED' && err.detail.includes('HTTP 429'),
+  );
+  mockFetch(() => jsonResponse(404, '{"error":{"message":"Model not found"}}'));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'gemini', apiKey: 'k', model: 'falsches-modell' }),
+    (err) => err.message === 'UNAVAILABLE' && err.detail.includes('HTTP 404') && err.detail.includes('Modell-ID'),
+  );
+});
+
+test('INVALID_RESPONSE enthält den Rohausschnitt der Modell-Antwort', async () => {
+  mockFetch(() => jsonResponse(200, { choices: [{ message: { content: 'Ich kann das Bild nicht analysieren.' } }] }));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'openrouter', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'INVALID_RESPONSE' && err.detail.includes('Ich kann das Bild nicht analysieren'),
+  );
+  mockFetch(() => jsonResponse(200, 'kein json'));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'openrouter', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'INVALID_RESPONSE' && err.detail.includes('kein JSON'),
+  );
+});
+
+test('NETWORK-Fehler enthält die Fetch-Fehlermeldung', async () => {
+  mockFetch(() => { throw new Error('Failed to fetch'); });
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'mistral', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'NETWORK' && err.detail.includes('Failed to fetch'),
+  );
+});
+
+test('Details werden auf 400 Zeichen gekappt', async () => {
+  mockFetch(() => jsonResponse(500, 'x'.repeat(1000)));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'openrouter', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'UNAVAILABLE' && err.detail.length <= 400,
+  );
+});
