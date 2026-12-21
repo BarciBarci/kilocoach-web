@@ -14,7 +14,7 @@ import { renderSettingsScreen, renderOnboardingScreen } from './screen-settings.
 // Versionsanzeige in der Fußzeile – hilft bei Fehlermeldungen zu erkennen,
 // welche Version ein Browser tatsächlich läuft (Stichwort: Cache/alter Tab).
 // Bei jedem Release hochzählen.
-const APP_VERSION = '2026-12-21.5';
+const APP_VERSION = '2026-12-21.6';
 
 // ---------- Router ----------
 
