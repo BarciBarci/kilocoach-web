@@ -1,5 +1,11 @@
 # Entscheidungen der Webapp
 
+**Herkunft:** Dieses Repository wandelt das GitHub-Projekt
+[dgi-ct/kilocoach](https://github.com/dgi-ct/kilocoach) (Android, Kotlin, MIT) in eine
+statische Webapp um. Es ist kein eigenständiges Neuprojekt: Die Fachlogik stammt aus
+dessen `core-domain`-Modul, Prompt/Seeds/Formate/Daten aus dem Original-Repo. Neu sind
+nur die Web-Oberfläche und die unten dokumentierten Browser-Adaptionen.
+
 Dieses Dokument hält die Adaptionen fest, die der Web-Port gegenüber der Android-App
 [dgi-ct/kilocoach](https://github.com/dgi-ct/kilocoach) macht. Die D-Nummern verweisen auf
 dessen `docs/DECISIONS.md`. Fachlich maßgeblich ist der dort implementierte Stand

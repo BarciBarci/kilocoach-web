@@ -1,5 +1,12 @@
 # Kilocoach Web
 
+> **Herkunft:** Dieses Repository ist eine **Umwandlung des GitHub-Projekts
+> [dgi-ct/kilocoach](https://github.com/dgi-ct/kilocoach) (Android-App, Kotlin) in eine
+> Webapp** – kein eigenständiges Neuprojekt. Fachlogik, KI-Prompt, Seeds, CSV-Format und
+> Lebensmitteldatenbank wurden aus dem Original übernommen bzw. 1:1 portiert; neu sind
+> nur die Web-Oberfläche und die Browser-Adaptionen (dokumentiert in
+> [docs/DECISIONS.md](docs/DECISIONS.md)). Original: MIT-Lizenz, Copyright (c) 2026 dgi-ct.
+
 Private Kalorienbilanz im Browser – eine statische Webapp (Vanilla JavaScript, keine Build-Pipeline, keine Server-Abhängigkeit), die die Android-App [dgi-ct/kilocoach](https://github.com/dgi-ct/kilocoach) als Web-Version umsetzt.
 
 Die gesamte Fachlogik ist ein **1:1-Port des `core-domain`-Moduls** des Originals (Mifflin-St-Jeor, Netto-Aktivitäts-kcal, logischer Tag ab 03:00, abgeleiteter Tagesstatus, EWMA-Gewichtstrend, Prognose, Wochen- und Kumuliertbilanz, Gamification-Regeln, Getränke-Klickzähler, Einstellungsperioden). Auch der KI-Prompt, die Seeds (Aktivitätstypen, Getränke), das CSV-Format und die BLS-Lebensmitteldatenbank stammen aus dem Original-Repo. Maßgeblich war jeweils der **implementierte Stand** (PROJECT.md / DECISIONS.md / Code), nicht der ursprüngliche Planungs-Prompt.
