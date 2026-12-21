@@ -205,3 +205,32 @@ test('Startmessung ist löschgesperrt, andere Messungen nicht (D-72/D-79)', () =
   store.deleteWeight(other.id);
   assert.equal(store.getState().weights.length, 1);
 });
+
+test('JSON-Export enthält keine API-Keys irgendeines Providers (D-1)', () => {
+  onboardExample();
+  store.updateSettings({
+    openrouterKey: 'or-key', geminiKey: 'gem-key', mistralKey: 'mis-key', deepseekKey: 'ds-key',
+  });
+  const json = store.exportJson();
+  for (const secret of ['or-key', 'gem-key', 'mis-key', 'ds-key']) {
+    assert.ok(!json.includes(secret), `Export enthält ${secret}`);
+  }
+  const parsed = JSON.parse(json);
+  for (const field of store.API_KEY_FIELDS) {
+    assert.equal(parsed.settings[field], undefined);
+  }
+});
+
+test('Import übernimmt keine API-Keys aus der Datei (D-1)', () => {
+  onboardExample();
+  store.updateSettings({ geminiKey: 'lokaler-key' });
+  const exported = JSON.parse(store.exportJson());
+  exported.settings.geminiKey = 'fremder-key';
+  exported.settings.mistralKey = 'fremder-key-2';
+  store.applyImport(exported, 'merge');
+  assert.equal(store.getState().settings.geminiKey, 'lokaler-key');
+  assert.equal(store.getState().settings.mistralKey, '');
+  store.applyImport(exported, 'replace');
+  assert.equal(store.getState().settings.geminiKey, 'lokaler-key');
+  assert.equal(store.getState().settings.mistralKey, '');
+});

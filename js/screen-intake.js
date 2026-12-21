@@ -7,7 +7,7 @@ import * as D from './domain.js';
 import * as store from './store.js';
 import { ctx, navigate, summaryOf, currentTrendKg } from './ctx.js';
 import { h, clear, fmtDateLong, fmtKcal, fmtKg, fmtDecimal, openModal, closeModal, confirmDialog, toast, errorText } from './ui.js';
-import { prepareImage, estimateMeal, componentsTotalKcal } from './ai.js';
+import { prepareImage, estimateMeal, componentsTotalKcal, AI_PROVIDERS } from './ai.js';
 import { lookupBarcode } from './off.js';
 import { searchFoods } from './food.js';
 import { startCameraScan } from './scanner.js';
@@ -67,7 +67,15 @@ export function renderIntakeScreen(screen) {
 
 function renderPhotoTab(container, day) {
   const s = ctx.state;
-  const hasKey = Boolean(s.settings.openrouterKey?.trim());
+  const providerId = s.settings.aiProvider ?? 'openrouter';
+  const prov = AI_PROVIDERS[providerId] ?? AI_PROVIDERS.openrouter;
+  const apiKey = (s.settings[`${providerId}Key`] ?? '').trim();
+  const model = (s.settings[`${providerId}Model`] ?? '').trim() || prov.defaultModel;
+  const hasKey = Boolean(apiKey);
+  // Welche Provider sind sonst noch konfiguriert?
+  const configured = Object.values(AI_PROVIDERS)
+    .filter((p) => p.id !== providerId && (s.settings[`${p.id}Key`] ?? '').trim())
+    .map((p) => p.name);
 
   const fileInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment' });
   const preview = h('div', {});
@@ -100,8 +108,9 @@ function renderPhotoTab(container, day) {
       clear(resultBox);
       try {
         currentEstimate = await estimateMeal(currentDataUrl, {
-          apiKey: s.settings.openrouterKey,
-          model: s.settings.openrouterModel,
+          provider: providerId,
+          apiKey,
+          model,
         });
         renderEstimateSuggestion(resultBox, day, currentEstimate, currentDataUrl);
       } catch (err) {
@@ -118,12 +127,13 @@ function renderPhotoTab(container, day) {
       h('h2', {}, 'Foto-Erfassung'),
       !hasKey
         ? h('div', { class: 'hint' },
-            'Für die Foto-Schätzung wird ein OpenRouter-API-Key benötigt.',
+            `Für die Foto-Schätzung wird ein API-Key für ${prov.name} benötigt. ${prov.keyHint}.`,
+            configured.length > 0 ? h('span', {}, h('br'), `Alternativ konfiguriert: ${configured.join(', ')} – Anbieter in den Einstellungen umschalten.`) : null,
             h('br'),
             h('a', { href: '#/settings' }, 'In den Einstellungen hinterlegen'),
           )
-        : null,
-      h('div', { class: 'hint neutral' }, 'Hinweis: Bei der Schätzung wird das Foto an den konfigurierten externen Anbieter (OpenRouter) übertragen. Das Bild wird vorher auf max. 1024 px verkleinert.'),
+        : h('div', { class: 'hint neutral' }, `Anbieter: ${prov.name} · Modell: ${model}`),
+      h('div', { class: 'hint neutral' }, 'Hinweis: Bei der Schätzung wird das Foto an den konfigurierten externen Anbieter übertragen. Das Bild wird vorher auf max. 1024 px verkleinert.'),
       h('label', { class: 'field' }, h('span', {}, 'Foto aufnehmen oder auswählen'), fileInput),
       preview,
       h('div', { class: 'btn-row' }, estimateButton),

@@ -8,7 +8,7 @@ Die gesamte Fachlogik ist ein **1:1-Port des `core-domain`-Moduls** des Original
 
 - **Profil & Energie**: Größe, Geburtsjahr, Geschlecht, Startgewicht (erste Messung). Grundumsatz nach Mifflin-St-Jeor mit dem Trendgewicht des Tages, BMI, Gesamtumsatz = Grundumsatz × Basisfaktor (Raster 1,00–1,60, Standard 1,20) + Netto-Aktivitäts-kcal = (MET − 1) × Grundumsatz/24 × Dauer.
 - **Logischer Tag** (03:00–03:00) mit **abgeleitetem Status** (offen / abgeschlossen / ungültig bei Zufuhr unter Mindestzufuhr = Grundumsatz − 200) – kein manueller Abschluss, wie im Original (D-81).
-- **Erfassen** über vier Wege: Foto (KI-Schätzung über OpenRouter mit dem Original-Bestandteil-Prompt, editierbarer Vorschlag, Portionsregler klein/mittel/groß, Bestandteile bearbeitbar), **Barcode (Kamera-Scanner oder manuelle EAN-Eingabe**, Nährwerte von Open Food Facts), Gerichteliste (Favoriten, zuletzt genutzt oben) und manuell – inklusive Suche im **BLS-Lebensmittelkatalog** (7140 Lebensmittel, kcal/100 g).
+- **Erfassen** über vier Wege: Foto (KI-Schätzung mit editierbarem Vorschlag, Portionsregler klein/mittel/groß, Bestandteile bearbeitbar – wählbarer Anbieter: **OpenRouter, Gemini API, Mistral oder DeepSeek**, jeweils mit eigenem API-Key), **Barcode (Kamera-Scanner oder manuelle EAN-Eingabe**, Nährwerte von Open Food Facts), Gerichteliste (Favoriten, zuletzt genutzt oben) und manuell – inklusive Suche im **BLS-Lebensmittelkatalog** (7140 Lebensmittel, kcal/100 g).
 - **Getränke** im Tagescheck mit Klickzählern und Schnellmengen (Liter bleiben maßgeblich für die kcal), editierbare kcal/l-Tabelle.
 - **Aktivitäten**: editierbare MET-Typen (Seeds: Gehen 3,8 / Joggen 7,5 / Radfahren 20 km/h 8,0 aus dem Compendium of Physical Activities), mehrere Einträge pro Tag, Ausschließen einzelner Einträge.
 - **Gewicht**: Messungen (30,0–300,0 kg, Startmessung gesperrt), EWMA-Trend (αₜ = 0,1, tagesabhängig), Wochenveränderung, Canvas-Diagramm (Rohpunkte + Trendlinie + Zielgewicht), Erinnerung ab 2 Tagen seit letzter Wägung.
@@ -17,6 +17,19 @@ Die gesamte Fachlogik ist ein **1:1-Port des `core-domain`-Moduls** des Original
 - **Zielmarke**: Defizit-Slider 100–500 kcal in 25er-Schritten mit dynamischem Maximum (⌀-TDEE der letzten 14 Tage − Mindestzufuhr), 6-Monats-Schätzung, Zielgewicht ab BMI 18,5. Änderungen laufen über **Einstellungsperioden** (vergangene Tage bleiben stabil, D-8/D-69).
 - **Daten**: alles lokal im Browser (localStorage). JSON-Backup mit Schema-Version (ohne API-Key), CSV-Export als ZIP (tage/mahlzeiten/aktivitaeten/gewichte, deutsches Format: `;`, CRLF, BOM, Dezimalkomma), JSON-Import mit Validierung, Vorschau, Modus „Ersetzen“/„Zusammenführen“ (Konfliktregel D-11) und automatischem Sicherheits-Backup (letzte 5).
 - **Abend-Erinnerung** zur eingestellten Zeit (Standard 22:00) als Browser-Benachrichtigung.
+
+## Foto-KI: Anbieter und kostenlose Kontingente
+
+Der Foto-Tab nutzt den in den Einstellungen aktiven Anbieter. Alle vier werden direkt aus dem Browser aufgerufen; der Key liegt nur lokal und wird nie exportiert (D-1). Das Foto wird vor dem Senden auf max. 1024 px verkleinert.
+
+| Anbieter | Standardmodell | Kostenloses Kontingent (Stand Dez 2026) | Key bei |
+|---|---|---|---|
+| OpenRouter | `google/gemma-4-31b-it:free` | Free-Modelle (Endung `:free`), Key kostenlos | openrouter.ai/keys |
+| Gemini API | `gemini-3.5-flash-lite` | Free Tier ohne Kreditkarte (Ratenlimits je Projekt) | Google AI Studio |
+| Mistral | `mistral-small-latest` | „Experiment“-Plan, ratenlimitiert | console.mistral.ai |
+| DeepSeek | `deepseek-flash` | Bildverstehen seit 2026; Kontingent je nach Aktion, sonst sehr günstig | platform.deepseek.com |
+
+Der Bestandteil-Prompt und der Antwortparser stammen 1:1 aus dem Original; der Gemini-Provider ist ein Port von `GeminiEstimator.kt` (Endpunkt, `x-goog-api-key`-Header, `inline_data`, Fehler-Mapping inkl. `API_KEY_INVALID`). Modell-IDs sind je Anbieter frei editierbar.
 
 ## Starten
 
@@ -33,10 +46,10 @@ Auf GitHub Pages läuft sie direkt aus dem Repo-Root (siehe *Deployment*).
 ## Tests
 
 ```bash
-node --test tests/          # 54 Unit-Tests (Domain-Kern, Datenebene, Scanner)
+node --test tests/          # 69 Unit-Tests (Domain-Kern, Datenebene, Scanner, KI-Provider)
 ```
 
-Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur sowie die EAN-13-Dekodierung der Scanner-Bibliothek (programmatisch erzeugte Barcodes).
+Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur sowie die EAN-13-Dekodierung der Scanner-Bibliothek (programmatisch erzeugte Barcodes) und die KI-Provider (Anfrageformate, Auth-Header, Fehler-Mapping, Parser-Grenzen – mit gemocktem fetch, ohne echte Netzwerkaufrufe).
 
 ## Deployment (GitHub Pages)
 

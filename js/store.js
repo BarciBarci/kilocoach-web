@@ -32,8 +32,16 @@ export function emptyState() {
       portionFactorLarge: D.PORTION_LARGE_DEFAULT,
       eveningReminderEnabled: true,
       eveningReminderTime: D.EVENING_TIME_DEFAULT,
-      openrouterKey: '', // nur lokal, nie im Export (D-1)
+      // Foto-KI: aktiver Provider + Key/Modell je Provider (nur lokal, nie im Export, D-1)
+      aiProvider: 'openrouter',
+      openrouterKey: '',
       openrouterModel: DEFAULT_OPENROUTER_MODEL,
+      geminiKey: '',
+      geminiModel: 'gemini-3.5-flash-lite',
+      mistralKey: '',
+      mistralModel: 'mistral-small-latest',
+      deepseekKey: '',
+      deepseekModel: 'deepseek-flash',
       updatedAt: nowIso(),
     },
     periods: [], // [{id, validFrom, baseFactor, targetDeficitKcal, updatedAt}]
@@ -116,11 +124,14 @@ export function migrate(data) {
 
 // ---------- Export ----------
 
-/** Vollständiges JSON-Backup mit Schema-Version, ohne API-Key (D-1/D-2). */
+/** Alle API-Key-Felder der Einstellungen (D-1: nie exportieren, nie aus Import übernehmen). */
+export const API_KEY_FIELDS = ['openrouterKey', 'geminiKey', 'mistralKey', 'deepseekKey'];
+
+/** Vollständiges JSON-Backup mit Schema-Version, ohne API-Keys (D-1/D-2). */
 export function exportJson() {
   const s = getState();
   const copy = JSON.parse(JSON.stringify(s));
-  delete copy.settings.openrouterKey;
+  for (const field of API_KEY_FIELDS) delete copy.settings[field];
   copy.exportedAt = nowIso();
   copy.app = 'kilocoach-web';
   return JSON.stringify(copy, null, 2);
@@ -337,8 +348,8 @@ function mergeInto(current, incoming) {
   }
   if (incoming.settings) {
     const mergedSettings = { ...result.settings, ...incoming.settings };
-    // API-Key bleibt immer der lokale (D-1)
-    mergedSettings.openrouterKey = result.settings.openrouterKey;
+    // API-Keys bleiben immer die lokalen (D-1)
+    for (const field of API_KEY_FIELDS) mergedSettings[field] = result.settings[field];
     result.settings = String(incoming.settings.updatedAt ?? '') >= String(result.settings.updatedAt ?? '')
       ? mergedSettings
       : result.settings;
@@ -387,7 +398,7 @@ export function applyImport(data, mode) {
   if (mode === 'replace') {
     next = migrate(JSON.parse(JSON.stringify(data)));
     next.settings = { ...emptyState().settings, ...(data.settings ?? {}) };
-    next.settings.openrouterKey = current.settings.openrouterKey; // D-1
+    for (const field of API_KEY_FIELDS) next.settings[field] = current.settings[field]; // D-1
     if (!next.profile) next.profile = null;
   } else {
     next = mergeInto(current, data);
@@ -403,7 +414,7 @@ export function safetyBackup(s = getState()) {
     const raw = localStorage.getItem(SAFETY_BACKUP_KEY);
     const backups = raw ? JSON.parse(raw) : [];
     const copy = JSON.parse(JSON.stringify(s));
-    delete copy.settings.openrouterKey;
+    for (const field of API_KEY_FIELDS) delete copy.settings[field];
     backups.push({ at: nowIso(), data: copy });
     while (backups.length > MAX_SAFETY_BACKUPS) backups.shift();
     localStorage.setItem(SAFETY_BACKUP_KEY, JSON.stringify(backups));

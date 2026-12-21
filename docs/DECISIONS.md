@@ -68,7 +68,7 @@ mitgelieferten ZXing-Bibliothek; ein Headless-Chrome-End-to-End-Test mit
 Fake-Kamera-Video (Y4M mit EAN-13-Barcode) scannt den Code reproduzierbar ins
 Eingabefeld (`4004170250056`) und startet den Lookup – ohne Konsolenfehler.
 
-## W-4 Foto-Verarbeitung
+## W-4 Foto-Verarbeitung und Provider
 
 Wie im Original (D-52/D-84) wird das Foto vor dem Senden verkleinert (max. 1024 px
 Kantenlänge, JPEG) – im Browser per Canvas. Metadaten gehen durch die Neukodierung
@@ -77,6 +77,26 @@ verloren. Der Bestandteil-Prompt (`MealPrompt.kt`) und der Antwortparser
 Summe ≤ 3000 g, 1–5000 kcal) sind 1:1 portiert. Portionsregler und Bestandtteile-Bearbeitung
 folgen D-57/D-58; die kcal/100 g kommen von der KI (der BLS-Abgleich aus D-59 ist als
 Katalogsuche in der manuellen Erfassung umgesetzt, nicht als automatischer Abgleich).
+
+**Provider (W-4a, nachgerüstet):** Statt nur OpenRouter sind vier Anbieter wählbar
+(Einstellungen → Foto-KI, aktiver Anbieter mit Radio-Buttons, Key und Modell je Anbieter):
+
+- **OpenRouter** (bisheriger Provider, OpenAI-kompatibel, Standard `google/gemma-4-31b-it:free`)
+- **Gemini API** – 1:1-Port von `GeminiEstimator.kt`/`GeminiDtos.kt`: Endpunkt
+  `generativelanguage.googleapis.com/v1beta/models/{id}:generateContent`, Key nur im
+  Header `x-goog-api-key`, `inline_data` mit Base64, `generationConfig` mit
+  `responseMimeType: application/json`, Fehler-Mapping inkl. 400 + `API_KEY_INVALID` → NO_KEY.
+  Standardmodell `gemini-3.5-flash-lite` wie im Original (D-111); Free Tier ohne Kreditkarte.
+- **Mistral** – OpenAI-kompatibel gegen `api.mistral.ai/v1/chat/completions`
+  (Standard `mistral-small-latest`, vision-fähig); kostenloser „Experiment“-Plan.
+- **DeepSeek** – OpenAI-kompatibel gegen `api.deepseek.com/v1/chat/completions`;
+  Bildverstehen seit 2026 über `deepseek-flash`/`deepseek-chat` mit `image_url`-Blöcken.
+
+Alle Keys liegen nur im localStorage und werden aus Export, Import (beide Modi) und
+Sicherheits-Backups konsequent herausgefiltert (D-1, durch Tests abgesichert). Die
+Provider werden direkt aus dem Browser aufgerufen; ein CORS-Block zeigt sich als
+Netzwerkfehler mit verständlichem Hinweis. Gemini Nano (on-device, D-94) bleibt
+plattformbedingt außen vor – die Gemini-**API** deckt den Anwendungsfall aber ab.
 
 ## W-5 CSV-Export als ZIP ohne Bibliothek
 

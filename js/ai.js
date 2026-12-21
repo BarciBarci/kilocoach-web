@@ -1,8 +1,11 @@
-// Foto-KI-Schätzung über OpenRouter.
-// Port von MealPrompt.kt, OpenRouterEstimator.kt und EstimateJsonParser.kt aus dem
-// Original dgi-ct/kilocoach (MIT, (c) 2026 dgi-ct). Der Prompt ist wörtlich übernommen.
+// Foto-KI-Schätzung über austauschbare Provider.
+// Port von MealPrompt.kt, OpenRouterEstimator.kt, GeminiEstimator.kt und
+// EstimateJsonParser.kt aus dem Original dgi-ct/kilocoach (MIT, (c) 2026 dgi-ct).
+// Der Prompt ist wörtlich übernommen. Provider: OpenRouter, Gemini API, Mistral, DeepSeek.
 // Adaption: Bild wird vor dem Senden per Canvas auf max. 1024 px verkleinert (D-84/D-52),
-// API-Key liegt nur im localStorage und wird nie exportiert (D-1).
+// API-Keys liegen nur im localStorage und werden nie exportiert (D-1).
+// Alle Provider werden direkt aus dem Browser aufgerufen (CORS-fähig); Keys gehen
+// ausschließlich in Headern, nie in URLs oder Logs.
 
 import * as D from './domain.js';
 
@@ -19,9 +22,113 @@ Regeln:
 Antworte ausschließlich mit JSON, ohne Erklärung und ohne Markdown, genau in dieser Form:
 {"name": "Spaghetti Bolognese", "components": [{"name": "Spaghetti, gekocht", "grams": 250, "kcalPer100g": 150}]}`;
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const TEMPERATURE = 0.2;
 const MAX_IMAGE_PX = 1024;
+
+// ---------- Provider-Registry ----------
+//
+// OpenAI-kompatible Provider (OpenRouter, Mistral, DeepSeek) teilen Anfrage- und
+// Antwortform; Gemini hat ein eigenes Format (Port aus GeminiEstimator.kt).
+
+function openAiCompatProvider({ id, name, baseUrl, defaultModel, keyHint, freeHint }) {
+  return {
+    id,
+    name,
+    defaultModel,
+    keyHint,
+    freeHint,
+    buildRequest(dataUrl, model) {
+      return {
+        url: `${baseUrl}/chat/completions`,
+        headers: { 'Content-Type': 'application/json' },
+        body: {
+          model,
+          temperature: TEMPERATURE,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: MEAL_PROMPT },
+              { type: 'image_url', image_url: { url: dataUrl } },
+            ],
+          }],
+        },
+      };
+    },
+    authHeader(key) {
+      return { Authorization: `Bearer ${key}` };
+    },
+    extractText(body) {
+      return body?.choices?.[0]?.message?.content ?? null;
+    },
+  };
+}
+
+export const AI_PROVIDERS = {
+  openrouter: openAiCompatProvider({
+    id: 'openrouter',
+    name: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'google/gemma-4-31b-it:free',
+    keyHint: 'Key auf openrouter.ai/keys erstellen',
+    freeHint: 'Kostenlose Modelle (endung :free) nutzbar; Key kostenlos registrierbar.',
+  }),
+  gemini: {
+    id: 'gemini',
+    name: 'Gemini API',
+    defaultModel: 'gemini-3.5-flash-lite',
+    keyHint: 'Key in Google AI Studio (aistudio.google.com) erstellen',
+    freeHint: 'Free Tier ohne Kreditkarte (Flash-Lite-Modelle, Ratenlimits je Projekt).',
+    buildRequest(dataUrl, model) {
+      // Port aus GeminiEstimator.kt: Modell-ID als einzelnes Pfadsegment, ":" bleibt wörtlich.
+      return {
+        url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model).replace('%3A', ':')}:generateContent`,
+        headers: { 'Content-Type': 'application/json' },
+        body: {
+          contents: [{
+            parts: [
+              { text: MEAL_PROMPT },
+              { inline_data: { mime_type: 'image/jpeg', data: dataUrl.split(',')[1] ?? '' } },
+            ],
+          }],
+          generationConfig: { temperature: TEMPERATURE, responseMimeType: 'application/json' },
+        },
+      };
+    },
+    authHeader(key) {
+      return { 'x-goog-api-key': key };
+    },
+    extractText(body) {
+      const parts = body?.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.map((p) => p.text ?? '').join('');
+      return text.trim() ? text : null;
+    },
+    // Gemini meldet ungültige Keys mit 400 + "API_KEY_INVALID" statt 401 (Original-Verhalten).
+    mapStatus(status, bodyText) {
+      if (status === 400 && bodyText.includes('API_KEY_INVALID')) return 'NO_KEY';
+      return null;
+    },
+  },
+  mistral: openAiCompatProvider({
+    id: 'mistral',
+    name: 'Mistral',
+    baseUrl: 'https://api.mistral.ai/v1',
+    defaultModel: 'mistral-small-latest',
+    keyHint: 'Key auf console.mistral.ai erstellen',
+    freeHint: 'Kostenloser „Experiment“-Plan (ratenlimitiert, Telefon-Verifizierung).',
+  }),
+  deepseek: openAiCompatProvider({
+    id: 'deepseek',
+    name: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-flash',
+    keyHint: 'Key auf platform.deepseek.com erstellen',
+    freeHint: 'Bildverstehen seit 2026 über deepseek-flash/deepseek-chat; Kontingent je nach Aktion, sonst sehr günstig.',
+  }),
+};
+
+export const AI_PROVIDER_LIST = Object.values(AI_PROVIDERS);
+
+// ---------- Bildvorbereitung ----------
 
 /** Verkleinert ein Bild (File/Blob) auf max. 1024 px Kantenlänge und liefert ein JPEG-data-URL. */
 export function prepareImage(file) {
@@ -47,46 +154,49 @@ export function prepareImage(file) {
   });
 }
 
+// ---------- Schätzung ----------
+
 /**
- * Sendet Foto + Prompt an OpenRouter und wertet die Antwort aus.
+ * Sendet Foto + Prompt an den gewählten Provider und wertet die Antwort aus.
+ * @param {string} dataUrl JPEG-data-URL
+ * @param {{provider: string, apiKey: string, model: string}} config
  * @returns {Promise<{name: string, components: Array, totalKcal: number}>}
- * @throws Error mit Code: NO_KEY, RATE_LIMITED, NETWORK, INVALID_RESPONSE, UNAVAILABLE
+ * @throws Error mit Code: NO_KEY, RATE_LIMITED, NETWORK, INVALID_RESPONSE, UNAVAILABLE, UNKNOWN_PROVIDER
  */
-export async function estimateMeal(dataUrl, { apiKey, model }) {
-  if (!apiKey || !apiKey.trim()) throw new Error('NO_KEY');
+export async function estimateMeal(dataUrl, { provider, apiKey, model }) {
+  const prov = AI_PROVIDERS[provider];
+  if (!prov) throw new Error('UNKNOWN_PROVIDER');
+  const key = (apiKey ?? '').trim();
+  if (!key) throw new Error('NO_KEY');
+  const modelId = (model ?? '').trim() || prov.defaultModel;
+
+  const req = prov.buildRequest(dataUrl, modelId);
   let response;
+  let bodyText = '';
   try {
-    response = await fetch(OPENROUTER_URL, {
+    response = await fetch(req.url, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        temperature: TEMPERATURE,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: MEAL_PROMPT },
-            { type: 'image_url', image_url: { url: dataUrl } },
-          ],
-        }],
-      }),
+      headers: { ...req.headers, ...prov.authHeader(key) },
+      body: JSON.stringify(req.body),
     });
+    bodyText = await response.text();
   } catch {
     throw new Error('NETWORK');
   }
+
   if (response.status === 401 || response.status === 403) throw new Error('NO_KEY');
   if (response.status === 429) throw new Error('RATE_LIMITED');
+  const mapped = prov.mapStatus?.(response.status, bodyText);
+  if (mapped) throw new Error(mapped);
   if (response.status !== 200) throw new Error('UNAVAILABLE');
+
   let body;
   try {
-    body = await response.json();
+    body = JSON.parse(bodyText);
   } catch {
     throw new Error('INVALID_RESPONSE');
   }
-  const content = body?.choices?.[0]?.message?.content;
+  const content = prov.extractText(body);
   const estimate = typeof content === 'string' ? parseEstimate(content) : null;
   if (!estimate) throw new Error('INVALID_RESPONSE');
   return estimate;

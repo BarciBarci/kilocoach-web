@@ -8,6 +8,7 @@ import * as D from './domain.js';
 import * as store from './store.js';
 import { ctx, navigate, currentTrendKg, currentPeriod } from './ctx.js';
 import { h, clear, fmtKcal, fmtKg, fmtDecimal, fmtDate, openModal, closeModal, confirmDialog, toast, errorText, download, readFileText } from './ui.js';
+import { AI_PROVIDER_LIST } from './ai.js';
 
 // ---------- Onboarding ----------
 
@@ -296,23 +297,57 @@ function reminderSection(s) {
   );
 }
 
-// ---------- Foto-KI ----------
+// ---------- Foto-KI (Provider: OpenRouter, Gemini, Mistral, DeepSeek) ----------
 
 function aiSection(s) {
-  const keyInput = h('input', { type: 'password', value: s.settings.openrouterKey, placeholder: 'sk-or-…', autocomplete: 'off' });
-  const modelInput = h('input', { type: 'text', value: s.settings.openrouterModel });
+  const fields = {
+    openrouter: { key: 'openrouterKey', model: 'openrouterModel' },
+    gemini: { key: 'geminiKey', model: 'geminiModel' },
+    mistral: { key: 'mistralKey', model: 'mistralModel' },
+    deepseek: { key: 'deepseekKey', model: 'deepseekModel' },
+  };
+  const inputs = {};
+  const providerRadios = AI_PROVIDER_LIST.map((prov) => {
+    const radio = h('input', {
+      type: 'radio',
+      name: 'ai-provider',
+      value: prov.id,
+      checked: (s.settings.aiProvider ?? 'openrouter') === prov.id,
+    });
+    const keyInput = h('input', { type: 'password', value: s.settings[fields[prov.id].key] ?? '', placeholder: 'API-Key', autocomplete: 'off' });
+    const modelInput = h('input', { type: 'text', value: s.settings[fields[prov.id].model] ?? '', placeholder: prov.defaultModel });
+    inputs[prov.id] = { keyInput, modelInput };
+    return h('div', { style: 'border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0' },
+      h('label', { style: 'display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px' },
+        radio, prov.name,
+        (s.settings[fields[prov.id].key] ?? '').trim() ? h('span', { class: 'chip chip-closed' }, 'Key hinterlegt') : null,
+      ),
+      h('div', { class: 'form-grid' },
+        h('label', { class: 'field' }, h('span', {}, 'API-Key (nur lokal)'), keyInput),
+        h('label', { class: 'field' }, h('span', {}, `Modell (Standard: ${prov.defaultModel})`), modelInput),
+      ),
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, prov.keyHint, h('br'), prov.freeHint),
+    );
+  });
+
   return h('div', { class: 'card' },
-    h('h2', {}, 'Foto-KI (OpenRouter)'),
-    h('label', { class: 'field' }, h('span', {}, 'API-Key (nur lokal gespeichert, nie im Export)'), keyInput),
-    h('label', { class: 'field' }, h('span', {}, 'Modell-ID'), modelInput),
+    h('h2', {}, 'Foto-KI'),
+    h('p', { class: 'muted small' },
+      'Anbieter wählen und Key hinterlegen. Der aktive Anbieter wird im Foto-Tab verwendet. ',
+      'Keys liegen nur im lokalen Browser-Speicher und werden nie exportiert; das Foto wird bei der Schätzung an den gewählten Anbieter übertragen (vorher auf max. 1024 px verkleinert).',
+    ),
+    providerRadios,
     h('div', { class: 'btn-row' },
       h('button', { class: 'primary', onclick: () => {
-        store.updateSettings({ openrouterKey: keyInput.value.trim(), openrouterModel: modelInput.value.trim() });
+        const selected = document.querySelector('input[name="ai-provider"]:checked')?.value ?? 'openrouter';
+        const patch = { aiProvider: selected };
+        for (const prov of AI_PROVIDER_LIST) {
+          patch[fields[prov.id].key] = inputs[prov.id].keyInput.value.trim();
+          patch[fields[prov.id].model] = inputs[prov.id].modelInput.value.trim() || prov.defaultModel;
+        }
+        store.updateSettings(patch);
         toast('KI-Einstellungen gespeichert.');
       } }, 'Speichern'),
-    ),
-    h('p', { class: 'muted small' },
-      'Bei der Schätzung wird das Foto an OpenRouter übertragen. Der Key liegt nur im lokalen Browser-Speicher dieser Installation.',
     ),
   );
 }

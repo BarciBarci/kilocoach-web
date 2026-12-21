@@ -162,6 +162,7 @@ export function errorText(err) {
     CAMERA_ERROR: 'Die Kamera konnte nicht gestartet werden.',
     CAMERA_UNSUPPORTED: 'Dieser Browser unterstützt keinen Kamera-Zugriff. Bitte die EAN manuell eingeben.',
     SCANNER_UNAVAILABLE: 'Die Scanner-Bibliothek konnte nicht geladen werden. Bitte die EAN manuell eingeben.',
+    UNKNOWN_PROVIDER: 'Unbekannter KI-Anbieter.',
   };
   return texts[code] ?? `Fehler: ${code}`;
 }
