@@ -1,0 +1,11 @@
+{
+  "name": "kilocoach-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kilocoach als statische Webapp (Port von dgi-ct/kilocoach)",
+  "scripts": {
+    "test": "node --test tests/domain.test.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}

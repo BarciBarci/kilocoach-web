@@ -1,0 +1,92 @@
+# Entscheidungen der Webapp
+
+Dieses Dokument hält die Adaptionen fest, die der Web-Port gegenüber der Android-App
+[dgi-ct/kilocoach](https://github.com/dgi-ct/kilocoach) macht. Die D-Nummern verweisen auf
+dessen `docs/DECISIONS.md`. Fachlich maßgeblich ist der dort implementierte Stand
+(PROJECT.md / Code), nicht der ursprüngliche Planungs-Prompt (`docs/PROMPT.md`).
+
+## W-1 Maßgabe: implementierter Stand statt Planungs-Prompt
+
+Der Planungs-Prompt des Originals describes einen früheren Stand (manueller Tagesabschluss,
+Mindestzufuhr = Grundumsatz, Basisfaktor 1,2/1,3/1,4, Aktivitäten über Körpergewicht,
+Radfahren über km, Hallensport über kcal/h, Abweichungshinweis, Kalibrierungsvorschlag).
+Das Original hat all das später ersetzt. Der Web-Port folgt dem Code:
+
+- Tagesstatus abgeleitet, nie gespeichert, kein manueller Abschluss (D-81).
+- Mindestzufuhr = Grundumsatz − 200 (D-16).
+- Basisfaktor-Raster 1,00–1,60 in 0,05er-Schritten (D-55).
+- Aktivitäts-kcal = (MET − 1) × Grundumsatz/24 × Dauer (D-54/D-113); nur noch MET-Typen.
+- Zielgewicht nur mit Untergrenze BMI 18,5 (D-73).
+- Linie „erwartet laut Bilanz“ und Kalibrierungsvorschlag entfallen (D-83); ebenso der
+  Abweichungshinweis (D-73).
+- Ist-Prognose mit Standardfehler-Band, mind. 7 abgeschlossene Tage im 28-Tage-Fenster (D-21).
+
+## W-2 Speicherung: localStorage statt Room/DataStore
+
+Browser haben keine Room-Datenbank und keinen Android-Keystore. Alle Daten liegen als
+ein JSON-Dokument im localStorage (`kilocoach-web-v1`). Der OpenRouter-API-Key liegt dort
+ebenfalls – im Browser ist keine hardwaregestützte Verschlüsselung möglich; er wird
+dafür konsequent aus jedem Export entfernt (D-1) und nie in Logs oder Fehlermeldungen
+aufgenommen. Sicherheits-Backups vor Import liegen unter `kilocoach-web-safety-backups`
+(max. 5, D-11) und können als Download gesichert werden.
+
+## W-3 Nicht portierte Android-Funktionen
+
+- **Health Connect** (D-45/D-96): gibt es im Browser nicht. Aktivitäten werden manuell
+  erfasst; das Datenmodell (Quelle je Eintrag, `excluded`-Flag) ist vorbereitet.
+- **Gemini Nano on-device** (D-94): nicht verfügbar. Foto-KI läuft ausschließlich über
+  OpenRouter mit dem Original-Prompt und -Parser.
+- **Barcode-Scanner über die Kamera**: keine Scanner-Bibliothek in Vanilla JS. Stattdessen
+  manuelle EAN-Eingabe mit Open-Food-Facts-Lookup (API v2, gleiche Felder und
+  kcal-Umrechnung wie `OpenFoodFactsLookup.kt`, D-60).
+- **Homescreen-Widget/Schnellkachel** ([U4]): entfallen.
+- **Abend-Push als System-Alarm** ([N1]/D-79): ersetzt durch eine Browser-Notification
+  zur eingestellten Uhrzeit (12:00–23:59, Standard 22:00). Einschränkung: Sie erscheint
+  nur, solange die App im Browser geöffnet ist (auf GitHub Pages gibt es keinen
+  serverseitigen Push). Inhalt und Regel (reine Erinnerung ohne Statusprüfung, D-81)
+  entsprechen dem Original.
+
+## W-4 Foto-Verarbeitung
+
+Wie im Original (D-52/D-84) wird das Foto vor dem Senden verkleinert (max. 1024 px
+Kantenlänge, JPEG) – im Browser per Canvas. Metadaten gehen durch die Neukodierung
+verloren. Der Bestandteil-Prompt (`MealPrompt.kt`) und der Antwortparser
+(`EstimateJsonParser.kt` inkl. Grenzen 1–2000 g, 0–900 kcal/100 g, max. 15 Bestandteile,
+Summe ≤ 3000 g, 1–5000 kcal) sind 1:1 portiert. Portionsregler und Bestandtteile-Bearbeitung
+folgen D-57/D-58; die kcal/100 g kommen von der KI (der BLS-Abgleich aus D-59 ist als
+Katalogsuche in der manuellen Erfassung umgesetzt, nicht als automatischer Abgleich).
+
+## W-5 CSV-Export als ZIP ohne Bibliothek
+
+Das Original schreibt ein ZIP mit `tage.csv`, `mahlzeiten.csv`, `aktivitaeten.csv`,
+`gewichte.csv` (D-27/D-79). Der Web-Port enthält einen minimalen ZIP-Writer
+(Store-Methode, CRC32) in `js/store.js`; Format und Spalten entsprechen `CsvFormat.kt`/
+`CsvExporter.kt` (Trennzeichen `;`, CRLF, BOM, `dd.MM.yyyy`, Dezimalkomma). Validiert
+mit Python `zipfile`.
+
+## W-6 Import
+
+Validierung, Vorschau und die Modi „Ersetzen“/„Zusammenführen“ folgen D-4/D-11
+(neuere `updatedAt` gewinnt; Stammdaten zusätzlich über den Namen abgeglichen;
+SettingsPeriods pro `validFrom`; Sicherheits-Backup vor jedem Import). "Ersetzen"
+übernimmt nie einen API-Key aus der Datei (D-1). Schemaversionen: aktuell nur 1;
+Migrationen sind als Kette in `store.migrate` vorbereitet (Vorbild `MigrationChain.kt`).
+
+## W-7 Oberfläche
+
+Flache Navigation mit Bottom-Bar (Heute / Erfassen / Aktivität / Gewicht / Mehr) nach
+[U1]/[U3]: deutsch, metrisch, wenige Eingaben. Der Tagescheck zeigt eine Statuszeile
+statt des Abschluss-Knopfes (D-81). Das Dashboard bündelt die Karten des Originals:
+Heute, Gewicht (mit Erinnerungs-Hinweis [G1]), Serie, „Diese Woche“ (D-83),
+kumulierte Bilanz [T8] und offene Vortage [N4].
+
+## W-8 Tests
+
+`node --test tests/`: 50 Unit-Tests. Domain-Tests portieren die Pflichtfälle des
+Originals (u. a. LogicalDayTest, EnergyCalculatorTest, WeightTrendTest, DayEvaluatorTest,
+WeekAggregatorTest inkl. Kontrollbeispiel [T9], CumulativeBalanceTest, ForecastTest,
+AchievementRulesTest, DeficitLimitsTest, DrinksTest). Store-Tests decken den
+Export/Import-Roundtrip (D-4), die Merge-Regel (D-11), das CSV-Format und die
+ZIP-Struktur ab. Zusätzlich lief ein Headless-Chrome-Smoke-Test über die Hauptflows
+(Onboarding, Erfassen, Tagescheck, Getränke-Zähler, Aktivität, Gewicht, Woche,
+Einstellungen, BLS-Suche, Persistenz) ohne Konsolenfehler.
