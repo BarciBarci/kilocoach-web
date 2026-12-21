@@ -36,15 +36,37 @@ aufgenommen. Sicherheits-Backups vor Import liegen unter `kilocoach-web-safety-b
   erfasst; das Datenmodell (Quelle je Eintrag, `excluded`-Flag) ist vorbereitet.
 - **Gemini Nano on-device** (D-94): nicht verfügbar. Foto-KI läuft ausschließlich über
   OpenRouter mit dem Original-Prompt und -Parser.
-- **Barcode-Scanner über die Kamera**: keine Scanner-Bibliothek in Vanilla JS. Stattdessen
-  manuelle EAN-Eingabe mit Open-Food-Facts-Lookup (API v2, gleiche Felder und
-  kcal-Umrechnung wie `OpenFoodFactsLookup.kt`, D-60).
+- **Barcode-Scanner über die Kamera**: umgesetzt (W-3a, siehe unten). Vorherige
+  Einschränkung (nur manuelle EAN-Eingabe) ist damit aufgehoben.
 - **Homescreen-Widget/Schnellkachel** ([U4]): entfallen.
 - **Abend-Push als System-Alarm** ([N1]/D-79): ersetzt durch eine Browser-Notification
   zur eingestellten Uhrzeit (12:00–23:59, Standard 22:00). Einschränkung: Sie erscheint
   nur, solange die App im Browser geöffnet ist (auf GitHub Pages gibt es keinen
   serverseitigen Push). Inhalt und Regel (reine Erinnerung ohne Statusprüfung, D-81)
   entsprechen dem Original.
+
+## W-3a Kamera-Barcode-Scanner (nachgerüstet)
+
+Der Scanner in `js/scanner.js` nutzt zweistufig:
+
+1. **Native `BarcodeDetector`-API**, wenn der Browser sie anbietet (z. B. Chrome auf
+   Android) – keine Zusatzabhängigkeit, Formate EAN-13/EAN-8/UPC-A/UPC-E/CODE-128.
+2. **ZXing-Fallback** (`js/vendor/zxing.min.js`, @zxing/library 0.21.3, Apache-2.0,
+   lokal im Repo statt CDN): wird erst lazy nachgeladen, wenn kein nativer Detector
+   vorhanden ist (z. B. Desktop-Chrome unter Linux/Windows, Firefox).
+
+Beide Pfade öffnen die Rückkamera (`facingMode: environment`) im Modal, scannen
+kontinuierlich (~4 Frames/s) und liefern bei einem Treffer die EAN ins Eingabefeld,
+wonach der Open-Food-Facts-Lookup automatisch startet (API v2, gleiche Felder und
+kcal-Umrechnung wie `OpenFoodFactsLookup.kt`, D-60). Die manuelle EAN-Eingabe bleibt
+als Rückfallebene bestehen; Kamera-Fehler (verweigert, nicht vorhanden) werden mit
+verständnisvollen Hinweisen abgefangen. Kamera-Zugriff erfordert HTTPS (auf GitHub
+Pages gegeben) oder localhost.
+
+Verifiziert: Unit-Tests dekodieren programmatisch erzeugte EAN-13-Barcodes mit der
+mitgelieferten ZXing-Bibliothek; ein Headless-Chrome-End-to-End-Test mit
+Fake-Kamera-Video (Y4M mit EAN-13-Barcode) scannt den Code reproduzierbar ins
+Eingabefeld (`4004170250056`) und startet den Lookup – ohne Konsolenfehler.
 
 ## W-4 Foto-Verarbeitung
 

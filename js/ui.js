@@ -157,6 +157,11 @@ export function errorText(err) {
     IMPORT_UNKNOWN_FORMAT: 'Unbekanntes Dateiformat.',
     IMPORT_UNSUPPORTED_VERSION: 'Die Schema-Version der Datei wird nicht unterstützt.',
     IMPORT_INVALID_STRUCTURE: 'Die Dateistruktur ist ungültig.',
+    CAMERA_DENIED: 'Kamera-Zugriff wurde verweigert. Bitte in den Browser-Einstellungen erlauben oder die EAN manuell eingeben.',
+    NO_CAMERA: 'Keine Kamera gefunden. Bitte die EAN manuell eingeben.',
+    CAMERA_ERROR: 'Die Kamera konnte nicht gestartet werden.',
+    CAMERA_UNSUPPORTED: 'Dieser Browser unterstützt keinen Kamera-Zugriff. Bitte die EAN manuell eingeben.',
+    SCANNER_UNAVAILABLE: 'Die Scanner-Bibliothek konnte nicht geladen werden. Bitte die EAN manuell eingeben.',
   };
   return texts[code] ?? `Fehler: ${code}`;
 }

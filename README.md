@@ -8,7 +8,7 @@ Die gesamte Fachlogik ist ein **1:1-Port des `core-domain`-Moduls** des Original
 
 - **Profil & Energie**: Größe, Geburtsjahr, Geschlecht, Startgewicht (erste Messung). Grundumsatz nach Mifflin-St-Jeor mit dem Trendgewicht des Tages, BMI, Gesamtumsatz = Grundumsatz × Basisfaktor (Raster 1,00–1,60, Standard 1,20) + Netto-Aktivitäts-kcal = (MET − 1) × Grundumsatz/24 × Dauer.
 - **Logischer Tag** (03:00–03:00) mit **abgeleitetem Status** (offen / abgeschlossen / ungültig bei Zufuhr unter Mindestzufuhr = Grundumsatz − 200) – kein manueller Abschluss, wie im Original (D-81).
-- **Erfassen** über vier Wege: Foto (KI-Schätzung über OpenRouter mit dem Original-Bestandteil-Prompt, editierbarer Vorschlag, Portionsregler klein/mittel/groß, Bestandteile bearbeitbar), Barcode (EAN-Eingabe, Nährwerte von Open Food Facts), Gerichteliste (Favoriten, zuletzt genutzt oben) und manuell – inklusive Suche im **BLS-Lebensmittelkatalog** (7140 Lebensmittel, kcal/100 g).
+- **Erfassen** über vier Wege: Foto (KI-Schätzung über OpenRouter mit dem Original-Bestandteil-Prompt, editierbarer Vorschlag, Portionsregler klein/mittel/groß, Bestandteile bearbeitbar), **Barcode (Kamera-Scanner oder manuelle EAN-Eingabe**, Nährwerte von Open Food Facts), Gerichteliste (Favoriten, zuletzt genutzt oben) und manuell – inklusive Suche im **BLS-Lebensmittelkatalog** (7140 Lebensmittel, kcal/100 g).
 - **Getränke** im Tagescheck mit Klickzählern und Schnellmengen (Liter bleiben maßgeblich für die kcal), editierbare kcal/l-Tabelle.
 - **Aktivitäten**: editierbare MET-Typen (Seeds: Gehen 3,8 / Joggen 7,5 / Radfahren 20 km/h 8,0 aus dem Compendium of Physical Activities), mehrere Einträge pro Tag, Ausschließen einzelner Einträge.
 - **Gewicht**: Messungen (30,0–300,0 kg, Startmessung gesperrt), EWMA-Trend (αₜ = 0,1, tagesabhängig), Wochenveränderung, Canvas-Diagramm (Rohpunkte + Trendlinie + Zielgewicht), Erinnerung ab 2 Tagen seit letzter Wägung.
@@ -33,10 +33,10 @@ Auf GitHub Pages läuft sie direkt aus dem Repo-Root (siehe *Deployment*).
 ## Tests
 
 ```bash
-node --test tests/          # 50 Unit-Tests (Domain-Kern + Datenebene)
+node --test tests/          # 54 Unit-Tests (Domain-Kern, Datenebene, Scanner)
 ```
 
-Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur.
+Die Tests decken u. a. ab: 03:00-Tageswechsel, ISO-Wochen/Teilwochen, Mifflin-St-Jeor, Netto-Aktivitäts-kcal, Defizit-Slider-Grenzen, EWMA-Trend (Einzelmessung, Sprung, unregelmäßige Abstände, Δ=0 durch Tagesmittel), abgeleiteter Tagesstatus, Wochenaggregation (inkl. Kontrollbeispiel [T9]), kumulierte Bilanz, beide Prognosen, Gamification-Regeln, Getränke-Klickzähler, Export/Import-Roundtrip, Merge-Konfliktregel (D-11), CSV-Format und ZIP-Struktur sowie die EAN-13-Dekodierung der Scanner-Bibliothek (programmatisch erzeugte Barcodes).
 
 ## Deployment (GitHub Pages)
 
@@ -61,9 +61,11 @@ js/screen-weight.js   Gewicht, Chart, Prognose + Wochenauswertung
 js/screen-settings.js Einstellungen + Onboarding
 js/ai.js              MealPrompt (Original), OpenRouter, Antwortparser, Bildverkleinerung
 js/off.js             Open-Food-Facts-Lookup
+js/scanner.js         Kamera-Barcode-Scanner (natives BarcodeDetector + ZXing-Fallback)
 js/food.js            BLS-Suche (Normalizer + Ranking aus dem Original)
 js/chart.js           Canvas-Gewichtschart
 js/ui.js              DOM-Helfer, deutsche Formatierung, Modal, Toast
+js/vendor/zxing.min.js Barcode-Bibliothek (@zxing/library 0.21.3, Apache-2.0) als Scanner-Fallback
 data/bls.json         BLS-4.0-Katalog (7140 Lebensmittel), konvertiert aus dem Original-TSV
 tools/convert-bls.mjs Konverter TSV → JSON
 tests/                Unit-Tests (node:test)

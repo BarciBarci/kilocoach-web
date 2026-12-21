@@ -10,6 +10,7 @@ import { h, clear, fmtDateLong, fmtKcal, fmtKg, fmtDecimal, openModal, closeModa
 import { prepareImage, estimateMeal, componentsTotalKcal } from './ai.js';
 import { lookupBarcode } from './off.js';
 import { searchFoods } from './food.js';
+import { startCameraScan } from './scanner.js';
 
 // ---------- Gemeinsame Tages-Navigation ----------
 
@@ -250,35 +251,70 @@ function renderBarcodeTab(container, day) {
   const eanInput = h('input', { inputmode: 'numeric', placeholder: 'z. B. 4000417025005', maxlength: '14' });
   const resultBox = h('div', {});
 
-  const searchButton = h('button', {
-    class: 'primary',
-    onclick: async () => {
-      clear(resultBox);
-      searchButton.disabled = true;
-      searchButton.textContent = 'Suche …';
-      try {
-        const result = await lookupBarcode(eanInput.value);
-        if (result.status === 'found') renderOffResult(resultBox, day, result);
-        else if (result.status === 'noKcal') resultBox.append(h('div', { class: 'hint' }, `„${result.name || 'Produkt'}“ gefunden, aber ohne kcal-Angabe.`));
-        else resultBox.append(h('div', { class: 'hint' }, 'Produkt nicht gefunden.'));
-      } catch (err) {
-        toast(errorText(err), { error: true });
-      } finally {
-        searchButton.disabled = false;
-        searchButton.textContent = 'Produkt suchen';
-      }
-    },
-  }, 'Produkt suchen');
+  async function doLookup() {
+    clear(resultBox);
+    searchButton.disabled = true;
+    searchButton.textContent = 'Suche …';
+    try {
+      const result = await lookupBarcode(eanInput.value);
+      if (result.status === 'found') renderOffResult(resultBox, day, result);
+      else if (result.status === 'noKcal') resultBox.append(h('div', { class: 'hint' }, `„${result.name || 'Produkt'}“ gefunden, aber ohne kcal-Angabe.`));
+      else resultBox.append(h('div', { class: 'hint' }, 'Produkt nicht gefunden.'));
+    } catch (err) {
+      toast(errorText(err), { error: true });
+    } finally {
+      searchButton.disabled = false;
+      searchButton.textContent = 'Produkt suchen';
+    }
+  }
+
+  const searchButton = h('button', { class: 'primary', onclick: doLookup }, 'Produkt suchen');
+
+  const scanButton = h('button', {
+    onclick: () => openScannerModal((ean) => {
+      eanInput.value = ean;
+      doLookup();
+    }),
+  }, 'Mit Kamera scannen');
 
   container.append(
     h('div', { class: 'card' },
       h('h2', {}, 'Barcode'),
-      h('p', { class: 'muted' }, 'EAN manuell eingeben – die Nährwerte kommen von Open Food Facts.'),
+      h('p', { class: 'muted' }, 'EAN scannen oder manuell eingeben – die Nährwerte kommen von Open Food Facts.'),
+      h('div', { class: 'btn-row' }, scanButton),
       h('label', { class: 'field' }, h('span', {}, 'EAN-Code'), eanInput),
       h('div', { class: 'btn-row' }, searchButton),
     ),
     resultBox,
   );
+}
+
+/** Öffnet den Kamera-Scanner als Modal; onDetected(ean) wird bei einem Treffer aufgerufen. */
+function openScannerModal(onDetected) {
+  const video = h('video', { class: 'scanner-video', muted: 'true', playsinline: 'true' });
+  const status = h('p', { class: 'muted' }, 'Kamera wird gestartet …');
+  const content = h('div', {}, video, status);
+  const close = openModal('Barcode scannen', content, {
+    onClose: () => scanner?.stop(),
+  });
+  let scanner = null;
+  startCameraScan(video, {
+    onResult: (text) => {
+      scanner?.stop();
+      close();
+      onDetected(text);
+    },
+    onError: (err) => {
+      status.textContent = errorText(err);
+    },
+    onStatus: (text) => {
+      status.textContent = text;
+    },
+  }).then((s) => {
+    scanner = s;
+  }).catch((err) => {
+    status.textContent = errorText(err);
+  });
 }
 
 function renderOffResult(container, day, result) {
