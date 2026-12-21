@@ -218,3 +218,16 @@ test('Details werden auf 400 Zeichen gekappt', async () => {
     (err) => err.message === 'UNAVAILABLE' && err.detail.length <= 400,
   );
 });
+
+test('INVALID_RESPONSE enthält finishReason (Gemini: candidates, OpenAI: choices)', async () => {
+  mockFetch(() => jsonResponse(200, { candidates: [{ finishReason: 'SAFETY', content: { parts: [] } }] }));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'gemini', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'INVALID_RESPONSE' && err.detail.includes('finishReason: SAFETY'),
+  );
+  mockFetch(() => jsonResponse(200, { choices: [{ finish_reason: 'length', message: { content: '{"name": "X", "comp' } }] }));
+  await assert.rejects(
+    estimateMeal(DATA_URL, { provider: 'openrouter', apiKey: 'k', model: 'm' }),
+    (err) => err.message === 'INVALID_RESPONSE' && err.detail.includes('finish_reason: length'),
+  );
+});

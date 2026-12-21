@@ -213,7 +213,16 @@ export async function estimateMeal(dataUrl, { provider, apiKey, model }) {
   const content = prov.extractText(body);
   const estimate = typeof content === 'string' ? parseEstimate(content) : null;
   if (!estimate) {
-    throw fail('INVALID_RESPONSE', `Modell-Antwort nicht auswertbar: ${String(content ?? '(leer)').slice(0, 300)}`);
+    // finishReason verrät bei Gemini z. B. SAFETY (blockiert) oder MAX_TOKENS (abgeschnitten);
+    // bei OpenAI-kompatiblen Providern heißt das Feld finish_reason.
+    const finishCandidate = body?.candidates?.[0]?.finishReason;
+    const finishChoice = body?.choices?.[0]?.finish_reason;
+    const finishInfo = finishCandidate
+      ? ` – finishReason: ${finishCandidate}`
+      : finishChoice
+        ? ` – finish_reason: ${finishChoice}`
+        : '';
+    throw fail('INVALID_RESPONSE', `Modell-Antwort nicht auswertbar: ${String(content ?? '(leer)').slice(0, 300)}${finishInfo}`);
   }
   return estimate;
 }
