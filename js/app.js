@@ -11,6 +11,11 @@ import { renderActivityScreen } from './screen-intake.js';
 import { renderWeightScreen, renderWeekScreen } from './screen-weight.js';
 import { renderSettingsScreen, renderOnboardingScreen } from './screen-settings.js';
 
+// Versionsanzeige in der Fußzeile – hilft bei Fehlermeldungen zu erkennen,
+// welche Version ein Browser tatsächlich läuft (Stichwort: Cache/alter Tab).
+// Bei jedem Release hochzählen.
+const APP_VERSION = '2026-12-21.5';
+
 // ---------- Router ----------
 
 function parseRoute() {
@@ -58,6 +63,8 @@ function updateChrome() {
   const nav = document.getElementById('bottom-nav');
   const onboarding = !ctx.state.profile;
   nav.hidden = onboarding;
+  const versionEl = document.getElementById('app-version');
+  if (versionEl) versionEl.textContent = `Version ${APP_VERSION}`;
   const subtitle = document.getElementById('app-subtitle');
   if (onboarding) {
     subtitle.textContent = 'Einrichtung';
